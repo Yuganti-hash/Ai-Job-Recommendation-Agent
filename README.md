@@ -1,5 +1,7 @@
 # CareerLens AI — AI Job Recommendation Agent
 
+> GitHub README title: **Ai-Job-Recommendation-Agent**
+
 CareerLens AI is a full-stack **local** job recommendation platform built with FastAPI, PostgreSQL 18 + pgvector, Sentence Transformers, Google Gemini (optional), and React + TypeScript + Vite.
 
 > **Project Status:** Phase 12 — Final Polish, Configuration Fixes & Project Closure (Implemented — Pending Final Verification)  
