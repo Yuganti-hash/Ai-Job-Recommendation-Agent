@@ -1,0 +1,23 @@
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18
+    container_name: ai-job-recommendation-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ai_job_recommendation
+      POSTGRES_USER: career_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "5434:5432"
+    volumes:
+      - ai_job_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U career_app -d ai_job_recommendation"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  ai_job_pgdata:
+    name: ai_job_pgdata

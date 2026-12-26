@@ -1,0 +1,100 @@
+# Application-only local deployment compose file for CareerLens AI.
+# Reuses the existing externally managed PostgreSQL 18 + pgvector container
+# (`ai-job-recommendation-db` on network `aijobrecommendationagent_default`).
+#
+# Start safely via:
+#   .\scripts\start-local-deployment.ps1
+# or:
+#   docker compose -f docker-compose.app.yml --env-file .env.deploy up -d --build
+#
+# Never run `docker compose down -v` if you want to preserve uploaded resumes
+# and cached Sentence Transformers model weights.
+
+name: careerlens-app
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: careerlens-backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: ${APP_NAME:-AI Job Recommendation Agent}
+      APP_ENV: ${APP_ENV:-production}
+      DEBUG: ${DEBUG:-false}
+      API_VERSION: ${API_VERSION:-0.1.0}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env.deploy}
+      DB_ECHO: ${DB_ECHO:-false}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+      MAX_RESUME_UPLOAD_MB: ${MAX_RESUME_UPLOAD_MB:-5}
+      UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
+      EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-sentence-transformers/all-MiniLM-L6-v2}
+      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-384}
+      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
+      EMBEDDING_DEVICE: ${EMBEDDING_DEVICE:-cpu}
+      EMBEDDING_NORMALIZE: ${EMBEDDING_NORMALIZE:-true}
+      HF_HOME: ${MODEL_CACHE_DIR:-/app/.cache/huggingface}
+      SENTENCE_TRANSFORMERS_HOME: ${MODEL_CACHE_DIR:-/app/.cache/huggingface}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL_NAME: ${GEMINI_MODEL_NAME:-gemini-2.5-flash}
+      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-15}
+      GEMINI_MAX_RETRIES: ${GEMINI_MAX_RETRIES:-1}
+      JOOBLE_API_KEY: ${JOOBLE_API_KEY:-}
+      JOOBLE_API_BASE_URL: ${JOOBLE_API_BASE_URL:-https://in.jooble.org/api}
+      JOOBLE_TIMEOUT_SECONDS: ${JOOBLE_TIMEOUT_SECONDS:-10}
+      JOOBLE_MAX_RETRIES: ${JOOBLE_MAX_RETRIES:-1}
+      JOOBLE_CACHE_TTL_SECONDS: ${JOOBLE_CACHE_TTL_SECONDS:-300}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:5173,http://localhost:5173}
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8001}:8000"
+    volumes:
+      - ai_job_uploads:/app/uploads
+      - ai_job_hf_cache:/app/.cache/huggingface
+    networks:
+      - existing_db_network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://127.0.0.1:8001}
+    container_name: careerlens-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  existing_db_network:
+    external: true
+    name: ${DB_DOCKER_NETWORK:-aijobrecommendationagent_default}
+
+volumes:
+  ai_job_uploads:
+    name: ai_job_uploads
+  ai_job_hf_cache:
+    name: ai_job_hf_cache

@@ -1,0 +1,40 @@
+# Python & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment files & secrets (never bake into image)
+.env
+.env.*
+.env.deploy
+
+# Frontend & node artifacts
+frontend/
+node_modules/
+
+# Uploaded files & temp folders
+uploads/
+temp_uploads/
+tmp/
+
+# IDE, Git, OS & Docker meta
+.git/
+.github/
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db
+README.md
+docker-compose*.yml
+Dockerfile*
+tests/
+scripts/
